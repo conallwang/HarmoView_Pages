@@ -1,0 +1,2231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HarmoView: Harmonizing Multi-View Constraints for Identity-Consistent Video Generation</title>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: #1a1a2e;
+  background: #fafbfe;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: #4361ee; text-decoration: none; transition: color .2s; }
+a:hover { color: #3a0ca3; }
+
+/* ===== Layout ===== */
+.container { max-width: 1100px; margin: 0 auto; padding: 0 28px; }
+section { padding: 64px 0; }
+section:nth-child(even) { background: #f0f2f8; }
+
+/* ===== Sticky Navigation ===== */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(255,255,255,.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid #e0e3ec;
+  padding: 0 28px;
+}
+nav .nav-inner {
+  max-width: 1100px; margin: 0 auto;
+  display: flex; align-items: center; gap: 32px;
+  height: 54px; overflow-x: auto;
+}
+nav .nav-logo {
+  font-weight: 700; font-size: 1.05rem; color: #4361ee;
+  white-space: nowrap; flex-shrink: 0;
+}
+nav a.nav-link {
+  font-size: .88rem; color: #555; white-space: nowrap;
+  display: inline-block;
+  transition: color .2s, transform .2s;
+}
+
+/* ===== Hero ===== */
+.hero {
+  text-align: center;
+  padding: 80px 0 56px;
+  background: linear-gradient(165deg, #eef1ff 0%, #fafbfe 60%, #f0f2f8 100%);
+}
+.hero h1 {
+  font-size: 2.6rem; font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+  color: #16213e;
+}
+.hero h1 span { color: #4361ee; }
+.hero .subtitle {
+  margin-top: 14px; font-size: 1.12rem; color: #555;
+  max-width: 780px; margin-left: auto; margin-right: auto;
+}
+.hero .badge-row {
+  margin-top: 22px;
+  display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px; border-radius: 20px;
+  font-size: .82rem; font-weight: 600;
+  background: #fff; border: 1px solid #dde1ee;
+  color: #444; transition: transform .15s;
+}
+.badge:hover { transform: translateY(-1px); }
+.badge.primary { background: #4361ee; color: #fff; border-color: #4361ee; }
+
+/* ===== Section Headings ===== */
+.section-header {
+  text-align: center; margin-bottom: 44px;
+}
+.section-header h2 {
+  font-size: 1.85rem; font-weight: 700; color: #16213e;
+  position: relative; display: inline-block;
+}
+.section-header h2::after {
+  content: ''; position: absolute; left: 50%; bottom: -8px;
+  transform: translateX(-50%);
+  width: 48px; height: 3px; border-radius: 2px;
+  background: #4361ee;
+}
+.section-header p {
+  margin-top: 18px; color: #666; max-width: 700px;
+  margin-left: auto; margin-right: auto; font-size: .98rem;
+  text-wrap: balance;
+}
+
+/* ===== Tab System ===== */
+.tab-bar {
+  display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+.tab-btn {
+  padding: 8px 20px; border-radius: 22px;
+  border: 1.5px solid #d0d4e4;
+  background: #fff; color: #555;
+  font-size: .88rem; font-weight: 600;
+  cursor: pointer; transition: all .2s;
+}
+.tab-btn:hover { border-color: #4361ee; color: #4361ee; }
+.tab-btn.active { background: #4361ee; color: #fff; border-color: #4361ee; }
+.tab-panel { display: none; animation: fadeUp .35s ease; }
+.tab-panel.active { display: block; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ===== Carousel ===== */
+.carousel-wrapper {
+  width: 100%; overflow: hidden;
+  padding: 36px 0 48px;
+  cursor: grab;
+  -webkit-user-select: none; user-select: none;
+}
+.carousel-wrapper:active { cursor: grabbing; }
+.carousel-track {
+  display: flex; gap: 20px;
+  width: max-content;
+  will-change: transform;
+}
+.carousel-card {
+  width: 320px; flex-shrink: 0;
+  background: #fff; border-radius: 12px; overflow: hidden;
+  border: 1px solid #e0e3ec;
+  transition: box-shadow .25s, transform .25s;
+}
+.carousel-card:hover {
+  box-shadow: 0 8px 28px rgba(67,97,238,.13);
+  transform: translateY(-3px);
+}
+.carousel-card .cc-video {
+  position: relative; width: 100%; aspect-ratio: 16/9;
+  background: #e8eaf2; overflow: hidden;
+}
+.carousel-card .cc-video video {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.carousel-card .cc-ph {
+  position: absolute; inset: 0;
+  display: none; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  color: #8888aa; font-size: .84rem;
+}
+.carousel-card .cc-info { padding: 12px 16px; }
+.carousel-card .cc-prompt {
+  font-size: .8rem; color: #888; margin-top: 4px; line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: help;
+}
+.cc-prompt-tip {
+  display: none;
+  position: fixed;
+  max-width: 380px;
+  background: rgba(22,33,62,.95);
+  color: #e8eaf2;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: .8rem;
+  line-height: 1.65;
+  font-style: italic;
+  z-index: 9999;
+  box-shadow: 0 8px 32px rgba(0,0,0,.25);
+  max-height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  transition: opacity .18s;
+}
+.cc-prompt-tip::-webkit-scrollbar { width: 5px; }
+.cc-prompt-tip::-webkit-scrollbar-track { background: transparent; }
+.cc-prompt-tip::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.25); border-radius: 3px;
+}
+.cc-prompt-tip::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.45); }
+.carousel-dots {
+  display: flex; justify-content: center; gap: 10px;
+  padding: 20px 0 0;
+}
+.carousel-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #ccd0de; border: none; padding: 0;
+  cursor: pointer;
+  transition: background .25s, transform .25s;
+}
+.carousel-dot:hover { background: #8b94c0; transform: scale(1.25); }
+.carousel-dot.active { background: #4361ee; transform: scale(1.3); }
+
+/* ===== Comparison Section ===== */
+.comparison-block {
+  position: relative;
+  margin-bottom: 28px;
+  background: #fff;
+  border: 1px solid #e4e7f0;
+  border-radius: 14px;
+  padding: 20px 20px 22px;
+  box-shadow: 0 2px 14px rgba(22, 33, 62, 0.05);
+}
+.comparison-block .cb-title {
+  font-size: 1.05rem; font-weight: 700; color: #16213e;
+  margin-bottom: 6px; text-align: left;
+  letter-spacing: -0.02em;
+}
+.comparison-block .cb-title:empty { display: none; }
+.comparison-block .cb-comment {
+  margin: 0 0 12px;
+  padding: 10px 16px 10px 18px;
+  font-size: .9rem; color: #16213e; line-height: 1.55;
+  background: linear-gradient(90deg, #eef1ff 0%, #f8f9fc 100%);
+  border-left: 3px solid #4361ee;
+  border-radius: 6px;
+}
+.comparison-block .cb-comment:empty { display: none; }
+.comparison-block .cb-prompt {
+  text-align: left; color: #888; font-size: .85rem;
+  margin: 0 0 8px; font-style: italic;
+  line-height: 1.55;
+}
+.cb-prompt-text { display: block; }
+.cb-prompt-text::before { content: '"'; }
+.cb-prompt-text::after { content: '"'; }
+.cb-prompt-text:empty { display: none; }
+.cb-prompt[data-collapsed="true"] .cb-prompt-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cb-prompt-toggle {
+  display: inline-block;
+  background: none; border: none;
+  color: #4361ee;
+  font-size: .76rem; font-weight: 600; font-style: normal;
+  padding: 2px 0; margin-top: 2px;
+  cursor: pointer;
+}
+.cb-prompt-toggle:hover { text-decoration: underline; }
+.cb-prompt-toggle[hidden] { display: none; }
+/* ----- Header (refs + meta) ----- */
+.cb-header {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.cb-refs {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cb-refs:empty { display: none; }
+.cb-ref {
+  position: relative;
+  width: 86px; height: 108px;
+  border-radius: 8px; overflow: hidden;
+  border: 2px solid #d4d9f0;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  flex-shrink: 0;
+  transition: border-color .2s, transform .2s;
+}
+.cb-ref:hover { border-color: #4361ee; transform: translateY(-1px); }
+.cb-ref img {
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.cb-ref::before {
+  content: 'REF';
+  position: absolute; top: 4px; left: 4px;
+  background: rgba(67, 97, 238, 0.92);
+  color: #fff; font-size: .55rem; font-weight: 700;
+  padding: 1px 6px; border-radius: 3px;
+  letter-spacing: 0.06em;
+  z-index: 2;
+}
+.cb-ref-label {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,.6));
+  color: #fff;
+  font-size: .62rem; font-weight: 600;
+  padding: 8px 4px 4px;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.cb-meta { flex: 1; min-width: 0; }
+.cb-meta > :last-child { margin-bottom: 0; }
+.comparison-block .cb-tags {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  min-height: 38px;
+  margin-bottom: 14px;
+}
+.comparison-block .cb-play-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.comparison-block .cb-play-hint {
+  font-size: .82rem;
+  font-weight: 700;
+  color: #4361ee;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  user-select: none;
+  line-height: 1;
+}
+.comparison-block .cb-play-toggle {
+  margin-left: 0;
+}
+.comparison-block .cb-tag {
+  display: inline-block;
+  padding: 3px 12px; border-radius: 12px;
+  font-size: .72rem; font-weight: 600;
+  background: #eef1ff; color: #4361ee; border: 1px solid #d8def5;
+}
+/* Play All — small icon button sitting on the right edge of the tags row */
+.cb-play-toggle {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid #4361ee;
+  background: #fff;
+  color: #4361ee;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0;
+  transition: background .2s, color .2s, transform .2s, box-shadow .2s;
+  box-shadow: 0 1px 4px rgba(67, 97, 238, 0.1);
+}
+.cb-play-toggle::before {
+  content: '';
+  display: inline-block;
+  width: 0; height: 0;
+  margin-left: 3px;
+  border-left: 9px solid currentColor;
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.cb-play-toggle.is-playing::before {
+  content: '';
+  width: 10px; height: 11px;
+  margin-left: 0;
+  border: 0;
+  background:
+    linear-gradient(currentColor, currentColor) left/3px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) right/3px 100% no-repeat;
+}
+.cb-play-toggle:hover {
+  background: #4361ee;
+  color: #fff;
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(67, 97, 238, 0.25);
+}
+.cb-play-toggle.is-playing {
+  background: #4361ee;
+  color: #fff;
+}
+.comparison-row {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+/* Eight methods: row1 = four open-source baselines, row2 = two commercial + HarmoView (1-View) + HarmoView (Multi-View) */
+.comparison-row--allmethods {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.comparison-row--allmethods .cr-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.comparison-row--allmethods .cr-seg-bottom {
+  padding-top: 18px;
+  border-top: 1px solid #e4e7f0;
+  position: relative;
+  /* Same 4-column track as the top row so each video tile has identical width; all four cells are filled. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.comparison-row--allmethods .comp-cell--1view {
+  border: 1.5px dashed #c5cad8;
+  background: #fafbff;
+}
+.comparison-row--allmethods .comp-cell--1view .cc-label { color: #6b7280; }
+.cr-seg-label {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  background: #fff;
+  padding: 0 8px;
+  font-size: .68rem;
+  font-weight: 700;
+  color: #8a90a8;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.comparison-row--allmethods .cr-seg-top { position: relative; }
+.comparison-row--allmethods .comp-cell--mv {
+  border: 2px solid #4361ee;
+  box-shadow: 0 4px 14px rgba(67, 97, 238, 0.12);
+}
+.comparison-row--allmethods .comp-cell--mv .cc-label { color: #4361ee; }
+.comparison-row--allmethods .comp-cell:hover { transform: none; }
+.comparison-row--allmethods .comp-cell .cc-label { font-size: .82rem; }
+.comp-cell {
+  background: #fff; border-radius: 10px; overflow: hidden;
+  border: 1px solid #e8eaf2;
+  transition: box-shadow .2s, transform .2s;
+}
+.comp-cell:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+.comp-cell .cc-media {
+  width: 100%; aspect-ratio: 16/9;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  display: flex; align-items: center; justify-content: center;
+  color: #8888aa; font-size: .78rem; overflow: hidden;
+}
+.comp-cell .cc-media video,
+.comp-cell .cc-media img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.comp-cell .cc-label {
+  text-align: center; padding: 8px 8px;
+  font-size: .78rem; font-weight: 600; color: #444;
+  line-height: 1.25;
+}
+.comp-cell.ours { border: 2px solid #4361ee; }
+.comp-cell.ours .cc-label { color: #4361ee; }
+
+/* ===== Ablation ===== */
+.ablation-pair { margin-bottom: 40px; }
+.ablation-pair h4 {
+  font-size: 1.05rem; font-weight: 700; color: #16213e;
+  margin: 0 auto 6px; text-align: left;
+  max-width: 740px;
+  letter-spacing: -0.01em;
+}
+.ablation-blurb {
+  text-align: left; color: #666; font-size: .88rem; line-height: 1.55;
+  max-width: 740px; margin: 0 auto 18px;
+}
+.ablation-case {
+  max-width: 740px; margin: 0 auto 18px;
+}
+.ablation-case-title {
+  font-size: .72rem; font-weight: 700; color: #8a90a8;
+  letter-spacing: .08em; text-transform: uppercase;
+  text-align: left; margin-bottom: 8px; padding-left: 4px;
+}
+.ablation-case .cb-refs {
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.ablation-case-comment {
+  margin: 12px 0 0;
+  padding: 10px 16px 10px 18px;
+  font-size: .9rem; color: #16213e; line-height: 1.55;
+  background: linear-gradient(90deg, #fdecec 0%, #fcf6f6 100%);
+  border-left: 3px solid #e74c3c;
+  border-radius: 6px;
+}
+.ablation-case-comment:empty { display: none; }
+.ablation-case-comment .ac-issue {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  font-size: .68rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+  color: #e74c3c; background: #fff;
+  border: 1px solid #f0c2c2; border-radius: 10px;
+  vertical-align: middle;
+}
+.ablation-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+}
+.ablation-cell {
+  background: #fff; border-radius: 10px; overflow: hidden;
+  border: 1px solid #e8eaf2;
+}
+.ablation-cell .ac-media {
+  width: 100%; aspect-ratio: 16/9;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  display: flex; align-items: center; justify-content: center;
+  color: #8888aa; font-size: .82rem; overflow: hidden;
+}
+.ablation-cell .ac-media video,
+.ablation-cell .ac-media img {
+  width: 100%; height: 100%; object-fit: cover;
+}
+.ablation-cell .ac-label {
+  text-align: center; padding: 8px; font-size: .84rem; font-weight: 600;
+}
+.ablation-cell.full { border: 2px solid #4361ee; box-shadow: 0 4px 14px rgba(67,97,238,.12); }
+.ablation-cell.full .ac-label { color: #4361ee; }
+.ablation-cell.variant { border: 1.5px dashed #f0a8a8; background: #fffafa; }
+.ablation-cell.variant .ac-label { color: #e74c3c; }
+
+/* ===== Datapipe Showcase ===== */
+.dp-subhead {
+  font-size: 1.1rem; font-weight: 700; color: #16213e;
+  margin: 0 0 6px;
+  letter-spacing: -0.01em;
+}
+.dp-subhead .dp-pill {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 10px;
+  background: #eef1ff; color: #4361ee;
+  font-size: .68rem; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase;
+  vertical-align: middle;
+}
+.dp-blurb {
+  color: #666; font-size: .9rem; line-height: 1.6;
+  max-width: 880px; margin: 0 0 16px;
+}
+.dp-block {
+  background: #fff;
+  border: 1px solid #e4e7f0;
+  border-radius: 14px;
+  padding: 22px 22px 24px;
+  margin-bottom: 28px;
+  box-shadow: 0 2px 14px rgba(22, 33, 62, 0.05);
+}
+/* Datapipe case: title + 2 persons × 5 reference views + prompt (+ optional video) */
+.dp-case {
+  background: #fff;
+  border: 1px solid #e8eaf2;
+  border-radius: 12px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 22px 22px;
+}
+.dp-case + .dp-case { margin-top: 18px; }
+.dp-case-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.dp-case-title {
+  font-size: 1.02rem; font-weight: 700; color: #16213e;
+  letter-spacing: -0.01em;
+  margin: 0; flex: 1;
+}
+.dp-case-tag {
+  flex-shrink: 0;
+  padding: 2px 10px; border-radius: 11px;
+  font-size: .68rem; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase;
+  background: #eef1ff; color: #4361ee;
+  border: 1px solid #d8def5;
+}
+/* Multi-view reference grid */
+.dp-refs {
+  display: flex; flex-direction: column;
+  gap: 10px;
+}
+.dp-refs-row {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.dp-refs-label {
+  font-size: .7rem; font-weight: 700;
+  color: #8a90a8;
+  letter-spacing: .08em; text-transform: uppercase;
+  text-align: right;
+  padding-right: 4px;
+  border-right: 2px solid #e4e7f0;
+}
+.dp-refs-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--strip-cols, 5), minmax(0, 1fr));
+  gap: 8px;
+}
+.dp-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;            /* square frame for square reference images */
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid #d4d9f0;
+  background: #f4f6fc;            /* neutral fill — visible only if the image isn't square */
+  transition: border-color .2s, transform .2s;
+}
+.dp-thumb:hover { border-color: #4361ee; transform: translateY(-1px); }
+.dp-thumb img {
+  width: 100%; height: 100%;
+  object-fit: contain;            /* show the entire reference, never crop */
+  display: block;
+}
+.dp-thumb-fallback {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .58rem; color: #8888aa; padding: 6px;
+  text-align: center; line-height: 1.3;
+}
+.dp-thumb-view-num {
+  position: absolute; top: 4px; left: 4px;
+  background: rgba(67, 97, 238, 0.92); color: #fff;
+  font-size: .55rem; font-weight: 700;
+  padding: 1px 6px; border-radius: 8px;
+  letter-spacing: .04em;
+  z-index: 2;
+}
+.dp-prompt {
+  margin: 16px 0 0;
+  padding: 12px 16px 12px 18px;
+  font-size: .88rem; color: #16213e; line-height: 1.6;
+  background: linear-gradient(90deg, #eef1ff 0%, #f8f9fc 100%);
+  border-left: 3px solid #4361ee;
+  border-radius: 6px;
+  font-style: italic;
+}
+.dp-prompt:empty { display: none; }
+.dp-prompt::before { content: 'Prompt — '; font-style: normal; font-weight: 700; color: #4361ee; }
+.dp-media {
+  margin-top: 16px;
+  width: 100%; aspect-ratio: 16/9;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  display: flex; align-items: center; justify-content: center;
+  color: #8888aa; font-size: .78rem;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid #eef0f6;
+}
+.dp-media video,
+.dp-media img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+
+/* ===== Nav link interactions ===== */
+nav a.nav-link {
+  position: relative;
+  padding: 4px 0;
+}
+nav a.nav-link::after {
+  content: '';
+  position: absolute; left: 0; bottom: -2px;
+  width: 0; height: 2px;
+  border-radius: 1px;
+  background: #4361ee;
+  transition: width .28s cubic-bezier(.4,0,.2,1);
+}
+nav a.nav-link:hover { color: #4361ee; transform: translateY(-1px); }
+nav a.nav-link:hover::after { width: 100%; }
+nav a.nav-link.active { color: #4361ee; font-weight: 700; }
+nav a.nav-link.active::after { width: 100%; }
+
+/* ===== Hero authors & action buttons ===== */
+.hero .authors {
+  margin-top: 18px; font-size: 1.06rem; color: #2a2a44;
+  max-width: 860px; margin-left: auto; margin-right: auto;
+  line-height: 1.7;
+}
+.hero .authors a { font-weight: 600; }
+.hero .author-sup { color: #4361ee; font-size: .82em; vertical-align: super; }
+.hero .affiliation {
+  margin-top: 8px; font-size: .98rem; color: #555; font-weight: 600;
+}
+.hero .corresponding {
+  margin-top: 4px; font-size: .85rem; color: #888;
+}
+.hero .link-row {
+  margin-top: 26px;
+  display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;
+}
+.link-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 22px; border-radius: 26px;
+  font-size: .92rem; font-weight: 600;
+  background: #16213e; color: #fff;
+  border: 1.5px solid #16213e;
+  transition: transform .15s, box-shadow .2s, background .2s;
+}
+.link-btn:hover {
+  color: #fff; transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(22,33,62,.22);
+}
+.link-btn.primary { background: #4361ee; border-color: #4361ee; }
+.link-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* ===== Abstract ===== */
+.abstract-box {
+  max-width: 880px; margin: 0 auto;
+  background: #fff; border: 1px solid #e4e7f0; border-radius: 14px;
+  padding: 28px 34px; box-shadow: 0 2px 14px rgba(22,33,62,.05);
+}
+.abstract-box p {
+  color: #2a2a44; font-size: 1rem; line-height: 1.85; text-align: justify;
+}
+
+/* ===== Method overview ===== */
+.method-figure {
+  max-width: 1000px; margin: 0 auto 22px;
+  background: #fff; border: 1px solid #e4e7f0; border-radius: 14px;
+  padding: 16px; box-shadow: 0 2px 14px rgba(22,33,62,.05);
+}
+.method-figure img { width: 100%; display: block; border-radius: 8px; }
+.method-figure .fig-fallback {
+  width: 100%; aspect-ratio: 16/7;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #e8ecf8, #d4d9f0);
+  color: #8888aa; font-size: .9rem; border-radius: 8px; text-align: center;
+}
+.method-figure figcaption {
+  margin-top: 12px; font-size: .85rem; color: #666; line-height: 1.6;
+  text-align: left; padding: 8px 8px 0; border-top: 1px solid #eef0f6;
+}
+.method-figure figcaption strong { color: #16213e; }
+.method-grid {
+  max-width: 1000px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+}
+.method-card {
+  background: #fff; border: 1px solid #e4e7f0; border-radius: 12px;
+  padding: 18px 20px; box-shadow: 0 2px 10px rgba(22,33,62,.04);
+}
+.method-card h4 {
+  font-size: 1rem; font-weight: 700; color: #16213e; margin-bottom: 6px;
+}
+.method-card h4 .mc-tag {
+  display: inline-block; margin-right: 8px;
+  padding: 1px 8px; border-radius: 8px;
+  background: #eef1ff; color: #4361ee;
+  font-size: .68rem; font-weight: 700; letter-spacing: .04em;
+  vertical-align: middle;
+}
+.method-card p { font-size: .88rem; color: #555; line-height: 1.65; }
+
+/* ===== BibTeX ===== */
+.bibtex-box {
+  max-width: 880px; margin: 0 auto;
+  background: #16213e; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 4px 18px rgba(22,33,62,.18);
+}
+.bibtex-box pre {
+  margin: 0; padding: 22px 24px;
+  color: #e8eaf2; font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-size: .82rem; line-height: 1.65;
+  overflow-x: auto; white-space: pre;
+}
+
+/* ===== Footer ===== */
+footer {
+  text-align: center; padding: 36px 20px;
+  background: #16213e; color: rgba(255,255,255,.55);
+  font-size: .82rem;
+}
+footer a { color: rgba(255,255,255,.75); }
+footer a:hover { color: #fff; }
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+  .hero h1 { font-size: 1.8rem; }
+  .comparison-row:not(.comparison-row--allmethods) { grid-template-columns: repeat(2, 1fr); }
+  .comparison-row--allmethods .cr-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cb-header { flex-direction: column; gap: 12px; }
+  .cb-refs { width: 100%; }
+  .cb-ref { width: 72px; height: 90px; }
+  .ablation-row { grid-template-columns: 1fr; }
+  .dp-refs-row { grid-template-columns: 1fr; gap: 6px; }
+  .dp-refs-label {
+    text-align: left; padding-right: 0; border-right: none;
+    border-left: 2px solid #e4e7f0; padding-left: 8px;
+  }
+  nav .nav-inner { gap: 18px; }
+  .method-grid { grid-template-columns: 1fr; }
+  .abstract-box { padding: 22px 20px; }
+}
+@media (max-width: 480px) {
+  .video-grid { grid-template-columns: 1fr; }
+  .comparison-row:not(.comparison-row--allmethods) { grid-template-columns: 1fr; }
+  .comparison-row--allmethods .cr-seg { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Navigation ===== -->
+<nav>
+  <div class="nav-inner">
+    <span class="nav-logo">HarmoView</span>
+    <a class="nav-link" href="#abstract">Abstract</a>
+    <a class="nav-link" href="#method">Method</a>
+    <a class="nav-link" href="#comparison">Comparisons</a>
+    <a class="nav-link" href="#ablation">Ablations</a>
+    <a class="nav-link" href="#datapipe">Dataset &amp; Benchmark</a>
+    <a class="nav-link" href="#limitations-impact">Limitations &amp; Societal Impacts</a>
+    <a class="nav-link" href="#bibtex">BibTeX</a>
+  </div>
+</nav>
+
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="container">
+    <h1><span>HarmoView:</span> Harmonizing Multi-View Constraints<br>for Identity-Consistent Video Generation</h1>
+    <p class="authors">
+      Cong Wang<span class="author-sup">&#9993;</span>, Zhentao Yu, Hongmei Wang, Weicong Liang, Zixiang Zhou,<br>
+      Zilin Yang, Jiarong Ou, Rui Chen, Yuan Zhou, Qinglin Lu
+    </p>
+    <p class="affiliation">Tencent Hunyuan</p>
+    <p class="corresponding"><span class="author-sup">&#9993;</span> Corresponding author: cw_research@163.com</p>
+
+    <div class="link-row">
+      <a class="link-btn primary" href="#" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v2H3V4zm0 5h18v2H3V9zm0 5h12v2H3v-2zm0 5h12v2H3v-2z"/></svg>
+        arXiv
+      </a>
+      <a class="link-btn" href="#" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.5v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+        Code
+      </a>
+    </div>
+  </div>
+
+  <!-- Auto-scrolling video showcase -->
+  <div class="carousel-wrapper">
+    <div class="carousel-track" id="carouselTrack">
+
+      <!-- ====== TODO: 在每个 cc-prompt 中填写对应视频的 prompt 文本 ====== -->
+      <!-- 文本会自动截断为 2 行，鼠标悬停在文字区域时会浮出完整 prompt -->
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_4.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_4.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_4.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The entire video is rendered as a single take, shot from a medium-shot selfie perspective, starting with a level angle. The main character in the center of the frame corresponds to the first image, with the character’s left arm wrapped around the tiger beside them and the right arm around the lion beside them. As the video begins, the camera rises from a level shot to a high-angle shot. The tiger on the left acts like a clingy big cat, constantly rubbing its furry head against the main character’s cheeks and ears, even sticking out its tongue as if to lick them; The lion on the right, however, appears lazy and domineering. It opens its huge mouth for a long yawn, revealing its fangs but showing no sign of aggression, then presses its heavy head down hard on the main character’s shoulder. Sandwiched between the two “big cats,” the main character is tickled by the tiger’s rubbing. Unable to resist, they squint and burst into laughter, their body swaying slightly as they try to maintain their selfie pose amidst the enthusiastic onslaught of the two beasts. A breeze sweeps across the grassland in the background, casting the swaying shadows of acacia trees, while warm sunlight dances across all three of them, creating an atmosphere that is joyful, intimate, and comical.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_6.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_6.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_6.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The video opens with a close-up shot from a side-frontal eye-level angle, focusing on a young woman in the center of the frame. She faces the camera directly, her right hand raised, holding a lit sparkler. The sparkler is positioned in the foreground, slightly off-center, continuously emitting fine golden sparks that fly outward in all directions before fading. Thin wisps of smoke slowly rise and dissipate around the sparkler. The woman has shoulder-length black hair, slightly tousled and gently moving in the breeze. She wears a dark gray LA baseball cap, a thick gray scarf wrapped around her neck, and a dark top with light-colored inner lining visible at the cuffs. Initially, the focus is sharply on the sparkler; then, the focus smoothly shifts to her face. Her eyes gaze gently at the camera, and her chest rises and falls with subtle breaths. The environment is a dark night, with a blurred background showing only soft bokeh lights on the right, shimmering in shades of teal and warm yellow. The primary lighting comes from the warm-toned sparks, casting soft highlights on her cheeks and the edges of her scarf, creating delicate, rhythmic shifts in light and shadow across her face that accentuate her contours. The contrast between the dark background and the bright sparks makes the sparkle more prominent. The overall lighting is soft with scattered warm glows, creating a serene and warm atmosphere. The camera movement is extremely slow push-pull with a cinematic handheld shake. Realistic style, cinematic quality.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_7.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_7.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_7.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">Cinematographic, realistic photography; medium shot. The video is generated as a single continuous shot, with the main character in the center of the frame matching the first image. The character is a tough special forces soldier, wearing black sunglasses and a tactical vest. His arms are heavily muscled with prominent veins, and he holds an assault rifle with a cold, stern expression. The character is leading a squad of fully armed soldiers through the dimly lit corridors of an abandoned factory, with blurred teammates trailing behind him. A string of warm yellow light bulbs hangs from the ceiling of the corridor, creating a contrast between cool and warm lighting. The shot employs a tracking camera movement, starting slightly to the left of the character’s front. The camera then slowly pans to the right, gradually shifting to a rear-side angle as the character advances. The background is blurred, with high-definition, 8K quality, exuding raw intensity and featuring a style reminiscent of action movie stills.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_12.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_12.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_12.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The video consists of a single take, showing the characters in a medium shot. The camera follows the characters as they move; the person in front of the horse corresponds to the first image, while the character behind corresponds to the second image. The two characters, dressed in traditional attire, are galloping on a brown steed, entering the frame from the right and moving toward the left. The character in front (wearing a pink Hanfu) faces the left side of the frame but turns her head to the left, cheerfully uttering a line. The character behind her, wearing a light blue Hanfu, also speaks a line with a smile. Both have their hair styled in ancient buns, their beaming smiles radiating immense joy and freedom. The camera pulls back to a wide shot, revealing the two galloping across a vast green grassland. The scene features a deep blue sky, rolling hills in the distance, and bright sunshine.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_13.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_13.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_13.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The video consists of a single shot, beginning with a medium shot of an ancient Chinese court scene. The figure on the left corresponds to the first image, and the figure on the right corresponds to the second image. The figure on the left wears a red court robe embroidered with dragons and phoenixes and a golden crown inlaid with jewels. His face is turned slightly to the right; he gazes at the figure on the right, leans against that person’s shoulder, and speaks to him. The figure on the right is a bald monk dressed in a yellow robe, with his hands pressed together in front of his chest, palms facing each other and fingertips pointing upward, and his body leaning slightly forward. The camera zooms in for a close-up of the right-hand figure’s facial expression: his head is bowed, his eyes cast downward, his expression tense, and his brow furrowed. The background features red palace walls, carved window frames, and hanging red curtains.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_16.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_16.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_16.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The entire sequence is rendered as a single-take video in a realistic style, shot in medium-close-ups from a low, upward angle using a wide-angle lens with a fixed camera. The person on the left corresponds to the first image, and the person on the right corresponds to the second image. In front of the Canton Tower, the camera tilts to capture a diagonal composition of the imposing figure of the character on the right. The character on the right, dressed in an elegant dark green tailcoat, fills most of the frame. He looks toward the lower left of the screen with a cold gaze and delivers a line with an air of authority. The character on the left, wearing a shirt and vest, bows with clasped fists while looking down, shouting a line with excitement, with luxury cars parked in the background. The camera rotates slowly and smoothly, gradually shifting from the original tilted diagonal angle to a frontal perspective, capturing the left character’s profile and the right character’s facial expression. The low-angle, upward shot is maintained throughout the camera movement.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_33.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_33.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_33.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">Cinematic, photorealistic quality, modern urban cultivation style. High-angle frontal view, showing a full-body shot of the young man in the center of the frame. He has deep brown eyes and slightly messy black short hair, wearing a cultivation robe over a black casual shirt, standing on a huge, gleaming sword, flying rapidly through a sea of clouds and mountain peaks, his hair flowing wildly with the wind, conveying extreme speed. The camera dynamically follows him, slowly rising and tilting down, gradually expanding from a close-up of the character to a panoramic view of the entire scene, fully showcasing the undulating, bizarre peaks, the misty morning fog, and the vast sea of clouds. The lighting is rich in layers, with extremely fine details, creating a strong epic feeling and a grand spatial atmosphere. Realistic style, cinematic quality.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/chunjie_46.mp4" type="video/mp4">
+            <source src="static/videos/ours/chunjie_46.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>chunjie_46.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">The entire scene is rendered as a single-shot video, with the central subject corresponding to the first image. A snowy portrait, a beautiful, artistic shot. A close-up captures a young character with fair skin, long straight black hair, and a straight fringe. The character wears a thick black knitted scarf and a black coat. Snow swirls through the air, fluttering onto the character’s hair and eyelashes, while blurred snowflakes drift in the foreground. The video begins with a slight profile shot as she looks up at the sky. The camera circles around the subject, with a blurred snowy landscape in the background. Heavy snow falls as a gentle breeze ruffles her bangs and the ends of her hair. The lighting is soft and cool, creating a rich cinematic atmosphere.</div>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="cc-video">
+          <video preload="metadata" muted loop playsinline data-autoplay="true">
+            <source src="static/videos/comparisons/open-source/ours/homemade_0.mp4" type="video/mp4">
+            <source src="static/videos/ours/homemade_0.mp4" type="video/mp4">
+          </video>
+          <div class="cc-ph"><span>homemade_0.mp4</span></div>
+        </div>
+        <div class="cc-info">
+          <div class="cc-prompt">A single shot rendered as a single frame, in a realistic style, shot from a medium-close distance. The scene shows an Asian man circling around on the grass while holding a golden retriever, looking very happy. The camera gradually zooms in from a distance, eventually focusing on the man’s face as he spins.</div>
+        </div>
+      </div>
+
+    </div>
+    <div class="carousel-dots" id="carouselDots"></div>
+  </div>
+
+</section>
+
+<!-- ===== Abstract ===== -->
+<section id="abstract">
+  <div class="container">
+    <div class="section-header">
+      <h2>Abstract</h2>
+    </div>
+    <div class="abstract-box">
+      <p>
+        Current identity-consistent video generation methods struggle to preserve appearance fidelity under large
+        viewpoint changes. While introducing multi-view reference input offers a natural solution, progress remains
+        constrained by the lack of effective frameworks for multi-view inputs and the scarcity of multi-view data.
+        We address these challenges by proposing <strong>HarmoView</strong>, a robust framework for identity-consistent
+        video generation that effectively integrates multi-view cues through three synergistic architectural refinements
+        complemented by a staged training curriculum. Specifically, (1) we first introduce <strong>Multi-level Feature
+        Injection (MFI)</strong> to anchor identity fidelity; by injecting raw ViT features from frontal reference images
+        alongside text tokens via cross-attention, MFI provides persistent low-level appearance anchors that complement
+        the high-level identity features within DiT blocks, leading to enhanced identity preservation. Then, (2) we employ
+        <strong>learnable proxy tokens</strong> to unify heterogeneous reference layouts across single- and multi-view
+        settings while simultaneously resolving the reference&ndash;view mismatch problem. (3) <strong>Jump-RoPE</strong>
+        is further developed for identity-wise feature isolation to reduce identity crosstalk. To activate these structural
+        capabilities while preserving the model&rsquo;s original generative priors, we propose the <strong>Progressive View
+        Curriculum</strong>, a four-stage training strategy that employs view dropout to facilitate a stable transition from
+        vanilla T2V generation to high-fidelity, identity-persistent spatial reasoning. Furthermore, we construct a
+        large-scale multi-view dataset to address the issue of data scarcity using an in-house LoRA-augmented pipeline and
+        multi-stage filtering processes. Extensive evaluation on our multi-view benchmark&mdash;comprising 100
+        manually-curated cases spanning 52 unique identities&mdash;demonstrates that HarmoView significantly outperforms
+        open-source baselines and matches leading closed-source engines, achieving state-of-the-art performance in
+        identity-consistent video generation.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Method Overview ===== -->
+<section id="method">
+  <div class="container">
+    <div class="section-header">
+      <h2>Method Overview</h2>
+      <p>Three architectural refinements on a pre-trained Wan2.2-T2V backbone, plus a four-stage Progressive View Curriculum for stable training.</p>
+    </div>
+
+    <figure class="method-figure">
+      <img src="static/images/method/overview.png" alt="HarmoView framework overview"
+           onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+      <div class="fig-fallback" style="display:none;">
+        Place the framework overview figure (Figure 2) at<br>static/images/method/overview.png
+      </div>
+      <figcaption>
+        <strong>Figure&nbsp;1. Overview of HarmoView.</strong> Multi-view references are encoded and concatenated with video noise along the
+        sequence dimension, while frontal appearance features are injected into the text branch via cross-attention.
+        Missing views are filled with learnable proxy tokens, and Jump-RoPE inserts positional gaps to isolate
+        different identities. The four-stage Progressive View Curriculum (PVC) drives a stable transition from
+        single-view to multi-view spatial reasoning.
+      </figcaption>
+    </figure>
+
+    <div class="method-grid">
+      <div class="method-card">
+        <h4><span class="mc-tag">MFI</span>Multi-level Feature Injection</h4>
+        <p>Raw ViT appearance features from frontal references are projected and concatenated with text tokens, providing persistent low-level identity anchors that complement the high-level features inside the DiT blocks throughout the entire denoising process.</p>
+      </div>
+      <div class="method-card">
+        <h4><span class="mc-tag">LPT</span>Learnable Proxy Tokens</h4>
+        <p>Learnable placeholders unify the sequence layout across single- and multi-view settings. They act as &ldquo;attention sinks&rdquo; that absorb unmappable features, mitigating the reference&ndash;view mismatch problem and stabilizing the structural priors of the backbone.</p>
+      </div>
+      <div class="method-card">
+        <h4><span class="mc-tag">Jump-RoPE</span>Identity-wise Feature Isolation</h4>
+        <p>Discontinuous coordinate jumps insert logical gaps between the positional bands of different identities and between references and video noise, enforcing strict feature boundaries to suppress cross-identity crosstalk.</p>
+      </div>
+      <div class="method-card">
+        <h4><span class="mc-tag">PVC</span>Progressive View Curriculum</h4>
+        <p>A four-stage schedule&mdash;single-view scaling, multi-view warm-up, strategic view dropout, and high-fidelity refinement&mdash;gradually increases reference complexity, enabling robust multi-view reasoning without degrading text-following or motion-synthesis capability.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Comparison with Baselines ===== -->
+<section id="comparison">
+  <div class="container">
+    <div class="section-header">
+      <h2>Comparison with the state-of-the-art methods</h2>
+      <p>Eight methods per case on HarmoView-Bench: four open-source baselines, two commercial engines, and HarmoView (1-View &amp; Multi-View).</p>
+    </div>
+
+    <!-- Eight methods: 4 open-source baselines (top row), 2 commercial engines + HarmoView (1-View) + HarmoView (Multi-View) (bottom row).
+         Videos under static/videos/comparisons/{open-source,close-source}/<method>/<case>.mp4; 1-View uses open-source/ours_1view/ -->
+    <div class="compare-list">
+      <div class="comparison-block">
+        <div class="cb-header">
+          <div class="cb-refs">
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_13_1.jpg" alt="Reference 1"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 1</div>
+            </div>
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_13_2.jpg" alt="Reference 2"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 2</div>
+            </div>
+          </div>
+          <div class="cb-meta">
+            <div class="cb-prompt" data-collapsed="true">
+              <span class="cb-prompt-text">Single shot, starting with a medium shot in an ancient Chinese imperial palace setting. On the left is a young woman with long brown hair, wearing a golden crown inlaid with jewels and a red robe embroidered with dragons and phoenixes. She turns her face slightly to the right, gazes at the man on the right, and gently rests her head on his shoulder while speaking to him. On the right is a young man with a shaved head, wearing a yellow Buddhist robe, hands clasped together in front of his chest, palms facing each other with fingertips pointing upward, body slightly leaning forward, head bowed, eyes lowered, brows furrowed, listening with a tense expression. The camera slowly pushes in from the medium shot of both characters, ending in a close-up on the man's face to capture his tense expression. The background features red palace walls, carved window lattices, and hanging red curtains. Realistic style, cinematic quality.</span>
+              <button type="button" class="cb-prompt-toggle" hidden>Show more</button>
+            </div>
+            <div class="cb-tags">
+              <div class="cb-play-inline">
+                <span class="cb-play-hint">点击播放全部</span>
+                <button type="button" class="cb-play-toggle" title="Play or pause all clips in this case" aria-label="Play all"></button>
+              </div>
+            </div>
+            <div class="cb-comment">Compared with the other methods, <strong>HarmoView</strong> better preserves <strong>identity consistency under large viewpoint changes</strong> while offering stronger <strong>prompt fidelity</strong>&mdash;including <strong>her head resting on his shoulder</strong>, a <strong>shaved-head young man</strong> in a <strong>yellow Buddhist robe</strong>, <strong>body slightly leaning forward</strong>, and <strong>head bowed with eyes lowered</strong>. It is also worth noting that <strong>Kling 3.0</strong> exhibits a clear <strong>reference-copy artifact</strong> (<strong>white earphones</strong> absent from the text or references), whereas our result stays aligned with the intended wardrobe and accessories.</div>
+          </div>
+        </div>
+        <div class="comparison-row comparison-row--allmethods">
+          <div class="cr-seg cr-seg-top">
+            <span class="cr-seg-label">Open-Source Models</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/VACE/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>VACE</span>';"></video>
+            </div>
+            <div class="cc-label">VACE</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/Kaleido/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kaleido</span>';"></video>
+            </div>
+            <div class="cc-label">Kaleido</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/RefAlign/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>RefAlign</span>';"></video>
+            </div>
+            <div class="cc-label">RefAlign</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/HuMo/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HuMo</span>';"></video>
+            </div>
+            <div class="cc-label">HuMo</div>
+          </div>
+          </div>
+          <div class="cr-seg cr-seg-bottom">
+            <span class="cr-seg-label">Commercial Engines &amp; HarmoView</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/kling3.0/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kling 3.0</span>';"></video>
+            </div>
+            <div class="cc-label">Kling 3.0</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/wan2.7/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Wan 2.7</span>';"></video>
+            </div>
+            <div class="cc-label">Wan 2.7</div>
+          </div>
+          <div class="comp-cell comp-cell--1view">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours_1view/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HarmoView&#9733; (1-View)</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView&#9733; (1-View)</div>
+          </div>
+          <div class="comp-cell comp-cell--mv ours">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours/chunjie_13.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Ours</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView (Multi-View)</div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="comparison-block">
+        <div class="cb-header">
+          <div class="cb-refs">
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_16_1.jpg" alt="Reference 1"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 1</div>
+            </div>
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_16_2.jpg" alt="Reference 2"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 2</div>
+            </div>
+          </div>
+          <div class="cb-meta">
+            <div class="cb-prompt" data-collapsed="true">
+              <span class="cb-prompt-text">The video is a medium close-up shot, captured from a low-angle仰拍 perspective with a wide-angle lens and a fixed camera. On the left side of the frame is a young man wearing a shirt and vest, with black rectangular-framed glasses. He is bowing with his hands clasped in front of his chest, speaking with an excited tone. On the right side is another young man, dressed in a luxurious dark green tailcoat, wearing silver round-framed glasses. He occupies most of the frame, looking toward the upper left of the frame with a cold, intense gaze, speaking with an excited tone. The background features the Canton Tower and parked luxury cars. The camera slowly and smoothly rotates from a tilted diagonal composition to a frontal view, during which the left character is shown in profile and the right character is shown in full frontal expression. The low-angle perspective is maintained throughout. Realistic style, cinematic quality.</span>
+              <button type="button" class="cb-prompt-toggle" hidden>Show more</button>
+            </div>
+            <div class="cb-tags">
+              <div class="cb-play-inline">
+                <span class="cb-play-hint">点击播放全部</span>
+                <button type="button" class="cb-play-toggle" title="Play or pause all clips in this case" aria-label="Play all"></button>
+              </div>
+            </div>
+            <div class="cb-comment">Across <strong>every open-source and closed-source baseline</strong>, <strong>HarmoView</strong> most consistently delivers superior <strong>identity preservation</strong>, <strong>semantic faithfulness</strong>, and <strong>photorealism</strong>. It better follows the staged layout&mdash;<strong>on the left</strong>, a young man in a <strong>shirt and vest</strong>, <strong>bowing with hands clasped in front of his chest</strong>; <strong>on the right</strong>, the companion <strong>occupying most of the frame</strong>&mdash;together with the camera move: <strong>rotating from a tilted diagonal composition to a frontal view</strong>, while keeping both faces, wardrobe, and the Canton Tower backdrop stable throughout.</div>
+          </div>
+        </div>
+        <div class="comparison-row comparison-row--allmethods">
+          <div class="cr-seg cr-seg-top">
+            <span class="cr-seg-label">Open-Source Models</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/VACE/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>VACE</span>';"></video>
+            </div>
+            <div class="cc-label">VACE</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/Kaleido/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kaleido</span>';"></video>
+            </div>
+            <div class="cc-label">Kaleido</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/RefAlign/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>RefAlign</span>';"></video>
+            </div>
+            <div class="cc-label">RefAlign</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/HuMo/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HuMo</span>';"></video>
+            </div>
+            <div class="cc-label">HuMo</div>
+          </div>
+          </div>
+          <div class="cr-seg cr-seg-bottom">
+            <span class="cr-seg-label">Commercial Engines &amp; HarmoView</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/kling3.0/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kling 3.0</span>';"></video>
+            </div>
+            <div class="cc-label">Kling 3.0</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/wan2.7/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Wan 2.7</span>';"></video>
+            </div>
+            <div class="cc-label">Wan 2.7</div>
+          </div>
+          <div class="comp-cell comp-cell--1view">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours_1view/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HarmoView&#9733; (1-View)</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView&#9733; (1-View)</div>
+          </div>
+          <div class="comp-cell comp-cell--mv ours">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours/chunjie_16.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Ours</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView (Multi-View)</div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="comparison-block">
+        <div class="cb-header">
+          <div class="cb-refs">
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_33_1.jpg" alt="Reference 1"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 1</div>
+            </div>
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_33_2.jpg" alt="Reference 2"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 2</div>
+            </div>
+          </div>
+          <div class="cb-meta">
+            <div class="cb-prompt" data-collapsed="true">
+              <span class="cb-prompt-text">Cinematic, photorealistic quality, modern urban cultivation style. High-angle frontal view, showing a full-body shot of the young man in the center of the frame. He has deep brown eyes and slightly messy black short hair, wearing a cultivation robe over a black casual shirt, standing on a huge, gleaming sword, flying rapidly through a sea of clouds and mountain peaks, his hair flowing wildly with the wind, conveying extreme speed. The camera dynamically follows him, slowly rising and tilting down, gradually expanding from a close-up of the character to a panoramic view of the entire scene, fully showcasing the undulating, bizarre peaks, the misty morning fog, and the vast sea of clouds. The lighting is rich in layers, with extremely fine details, creating a strong epic feeling and a grand spatial atmosphere. Realistic style, cinematic quality.</span>
+              <button type="button" class="cb-prompt-toggle" hidden>Show more</button>
+            </div>
+            <div class="cb-tags">
+              <div class="cb-play-inline">
+                <span class="cb-play-hint">点击播放全部</span>
+                <button type="button" class="cb-play-toggle" title="Play or pause all clips in this case" aria-label="Play all"></button>
+              </div>
+            </div>
+            <div class="cb-comment"><strong>HarmoView (Multi-View)</strong> maintains <strong>strong identity consistency</strong> for the hero while outperforming <strong>all other methods</strong> on <strong>semantic alignment</strong> and <strong>photorealism</strong>. In particular it better matches the prompt details&mdash;<strong>slightly messy black short hair</strong>, <strong>standing on a huge sword</strong>, and <strong>the camera slowly rising and tilting down</strong>&mdash;so costume, sword scale, and cloudscape read as a coherent cinematic take rather than a drifting stylization.</div>
+          </div>
+        </div>
+        <div class="comparison-row comparison-row--allmethods">
+          <div class="cr-seg cr-seg-top">
+            <span class="cr-seg-label">Open-Source Models</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/VACE/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>VACE</span>';"></video>
+            </div>
+            <div class="cc-label">VACE</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/Kaleido/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kaleido</span>';"></video>
+            </div>
+            <div class="cc-label">Kaleido</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/RefAlign/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>RefAlign</span>';"></video>
+            </div>
+            <div class="cc-label">RefAlign</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/HuMo/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HuMo</span>';"></video>
+            </div>
+            <div class="cc-label">HuMo</div>
+          </div>
+          </div>
+          <div class="cr-seg cr-seg-bottom">
+            <span class="cr-seg-label">Commercial Engines &amp; HarmoView</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/kling3.0/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kling 3.0</span>';"></video>
+            </div>
+            <div class="cc-label">Kling 3.0</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/wan2.7/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Wan 2.7</span>';"></video>
+            </div>
+            <div class="cc-label">Wan 2.7</div>
+          </div>
+          <div class="comp-cell comp-cell--1view">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours_1view/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HarmoView&#9733; (1-View)</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView&#9733; (1-View)</div>
+          </div>
+          <div class="comp-cell comp-cell--mv ours">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours/chunjie_33.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Ours</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView (Multi-View)</div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="comparison-block">
+        <div class="cb-header">
+          <div class="cb-refs">
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_37_1.jpg" alt="Reference 1"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 1</div>
+            </div>
+            <div class="cb-ref">
+              <img src="static/images/refs/chunjie_37_2.jpg" alt="Reference 2"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 2</div>
+            </div>
+          </div>
+          <div class="cb-meta">
+            <div class="cb-prompt" data-collapsed="true">
+              <span class="cb-prompt-text">The video is a static medium shot, captured from a frontal, eye-level angle. In the center of the frame is a young man with dyed yellow short hair and dark brown eyes, wearing a dark jacket over a white crew-neck shirt. He holds a giant blue water jug with both hands, initially facing the camera. At the start of the video, he turns his body from front to side, looks up, and gently pushes the jug towards the camera. He then speaks a line, followed by a 'cheers' gesture, raising the jug with both hands as if toasting, his gaze sincere. Immediately after, he strains with both hands to lift the heavy jug high, tilts his head back, opens his mouth, and drinks deeply from the jug's opening, the water inside sloshing naturally with his movement. The background is a static yellow wooden wall. At the bottom of the frame, white text with a black outline reads: '为我的莽撞自罚一杯'. Realistic style, cinematic quality.</span>
+              <button type="button" class="cb-prompt-toggle" hidden>Show more</button>
+            </div>
+            <div class="cb-tags">
+              <div class="cb-play-inline">
+                <span class="cb-play-hint">点击播放全部</span>
+                <button type="button" class="cb-play-toggle" title="Play or pause all clips in this case" aria-label="Play all"></button>
+              </div>
+            </div>
+            <div class="cb-comment"><strong>HarmoView (Multi-View)</strong> delivers stronger <strong>physical plausibility</strong> and <strong>identity consistency</strong> than both <strong>open-source</strong> and <strong>closed-source</strong> baselines on this clip. It also follows the prompt more faithfully&mdash;including <strong>dyed yellow short hair</strong>, <strong>pushing the jug toward the camera</strong>, <strong>raising the jug with both hands</strong> for the toast, and the <strong>generated on-screen subtitle</strong>&mdash;while keeping liquid motion, hand&ndash;object contact, and facial likeness coherent through the drinking motion.</div>
+          </div>
+        </div>
+        <div class="comparison-row comparison-row--allmethods">
+          <div class="cr-seg cr-seg-top">
+            <span class="cr-seg-label">Open-Source Models</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/VACE/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>VACE</span>';"></video>
+            </div>
+            <div class="cc-label">VACE</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/Kaleido/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kaleido</span>';"></video>
+            </div>
+            <div class="cc-label">Kaleido</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/RefAlign/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>RefAlign</span>';"></video>
+            </div>
+            <div class="cc-label">RefAlign</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/HuMo/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HuMo</span>';"></video>
+            </div>
+            <div class="cc-label">HuMo</div>
+          </div>
+          </div>
+          <div class="cr-seg cr-seg-bottom">
+            <span class="cr-seg-label">Commercial Engines &amp; HarmoView</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/kling3.0/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kling 3.0</span>';"></video>
+            </div>
+            <div class="cc-label">Kling 3.0</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/wan2.7/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Wan 2.7</span>';"></video>
+            </div>
+            <div class="cc-label">Wan 2.7</div>
+          </div>
+          <div class="comp-cell comp-cell--1view">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours_1view/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HarmoView&#9733; (1-View)</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView&#9733; (1-View)</div>
+          </div>
+          <div class="comp-cell comp-cell--mv ours">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours/chunjie_37.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Ours</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView (Multi-View)</div>
+          </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="comparison-block">
+        <div class="cb-header">
+          <div class="cb-refs">
+            <div class="cb-ref">
+              <img src="static/images/refs/homemade_0_1.jpg" alt="Reference 1"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 1</div>
+            </div>
+            <div class="cb-ref">
+              <img src="static/images/refs/homemade_0_2.jpg" alt="Reference 2"
+                   onerror="this.parentElement.style.display='none'">
+              <div class="cb-ref-label">Person 2</div>
+            </div>
+          </div>
+          <div class="cb-meta">
+            <div class="cb-prompt" data-collapsed="true">
+              <span class="cb-prompt-text">A single shot rendered as a single frame, in a realistic style, shot from a medium-close distance. The scene shows an Asian man circling around on the grass while holding a golden retriever, looking very happy. The camera gradually zooms in from a distance, eventually focusing on the man’s face as he spins.</span>
+              <button type="button" class="cb-prompt-toggle" hidden>Show more</button>
+            </div>
+            <div class="cb-tags">
+              <div class="cb-play-inline">
+                <span class="cb-play-hint">点击播放全部</span>
+                <button type="button" class="cb-play-toggle" title="Play or pause all clips in this case" aria-label="Play all"></button>
+              </div>
+            </div>
+            <div class="cb-comment"><strong>HarmoView (Multi-View)</strong> clearly surpasses the <strong>open-source</strong> baselines on this prompt: it faithfully executes the instruction to <strong>hold the golden retriever and spin on the grass</strong> while maintaining stronger <strong>identity consistency</strong> for both the person and the dog. Among <strong>closed-source</strong> engines, our model additionally achieves <strong>tighter ID preservation than Wan 2.7</strong>, keeping the handler and the dog recognizable and coupled throughout the rotation and zoom-in.</div>
+          </div>
+        </div>
+        <div class="comparison-row comparison-row--allmethods">
+          <div class="cr-seg cr-seg-top">
+            <span class="cr-seg-label">Open-Source Models</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/VACE/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>VACE</span>';"></video>
+            </div>
+            <div class="cc-label">VACE</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/Kaleido/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kaleido</span>';"></video>
+            </div>
+            <div class="cc-label">Kaleido</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/RefAlign/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>RefAlign</span>';"></video>
+            </div>
+            <div class="cc-label">RefAlign</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/HuMo/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HuMo</span>';"></video>
+            </div>
+            <div class="cc-label">HuMo</div>
+          </div>
+          </div>
+          <div class="cr-seg cr-seg-bottom">
+            <span class="cr-seg-label">Commercial Engines &amp; HarmoView</span>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/kling3.0/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Kling 3.0</span>';"></video>
+            </div>
+            <div class="cc-label">Kling 3.0</div>
+          </div>
+          <div class="comp-cell">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/close-source/wan2.7/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Wan 2.7</span>';"></video>
+            </div>
+            <div class="cc-label">Wan 2.7</div>
+          </div>
+          <div class="comp-cell comp-cell--1view">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours_1view/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>HarmoView&#9733; (1-View)</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView&#9733; (1-View)</div>
+          </div>
+          <div class="comp-cell comp-cell--mv ours">
+            <div class="cc-media">
+              <video preload="metadata" src="static/videos/comparisons/open-source/ours/homemade_0.mp4" muted loop playsinline
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Ours</span>';"></video>
+            </div>
+            <div class="cc-label">HarmoView (Multi-View)</div>
+          </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== Ablation Study ===== -->
+<section id="ablation">
+  <div class="container">
+    <div class="section-header">
+      <h2>Ablation Study</h2>
+      <p>Architectural ablation on Jump-RoPE.</p>
+    </div>
+
+    <!-- Ablation: Jump-RoPE -->
+    <div class="ablation-pair">
+      <h4>w/o Jump-RoPE &mdash; Sequential Indexing</h4>
+
+      <div class="ablation-case">
+        <div class="ablation-case-title">Case 1</div>
+        <div class="cb-refs">
+          <div class="cb-ref">
+            <img src="static/images/refs/chunjie_16_1.jpg" alt="Reference 1"
+                 onerror="this.parentElement.style.display='none'">
+            <div class="cb-ref-label">Person 1</div>
+          </div>
+          <div class="cb-ref">
+            <img src="static/images/refs/chunjie_16_2.jpg" alt="Reference 2"
+                 onerror="this.parentElement.style.display='none'">
+            <div class="cb-ref-label">Person 2</div>
+          </div>
+        </div>
+        <div class="ablation-row">
+          <div class="ablation-cell variant">
+            <div class="ac-media">
+              <video preload="metadata" src="static/videos/ablations/jump_rope/case1_variant.mp4" muted loop playsinline data-autoplay="true"
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>w/o Jump-RoPE &mdash; Case 1<br><small>Place case1_variant.mp4 in static/videos/ablations/jump_rope/</small></span>';"></video>
+            </div>
+            <div class="ac-label">w/o Jump-RoPE (Sequential RoPE)</div>
+          </div>
+          <div class="ablation-cell full">
+            <div class="ac-media">
+              <video preload="metadata" src="static/videos/ablations/jump_rope/case1_full.mp4" muted loop playsinline data-autoplay="true"
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Full HarmoView &mdash; Case 1<br><small>Place case1_full.mp4 in static/videos/ablations/jump_rope/</small></span>';"></video>
+            </div>
+            <div class="ac-label">Full HarmoView (w/ Jump-RoPE)</div>
+          </div>
+        </div>
+        <div class="ablation-case-comment"><span class="ac-issue">Issue</span>Without the logical gaps introduced by Jump-RoPE, the glasses features of the two characters are confused.</div>
+      </div>
+
+      <div class="ablation-case">
+        <div class="ablation-case-title">Case 2</div>
+        <div class="cb-refs">
+          <div class="cb-ref">
+            <img src="static/images/datapipe/benchmark/bench_01_p1_v3.jpg" alt="Person 1 — view 3 (frontal)"
+                 onerror="this.parentElement.style.display='none'">
+            <div class="cb-ref-label">Person 1</div>
+          </div>
+          <div class="cb-ref">
+            <img src="static/images/datapipe/benchmark/bench_01_p2_v3.jpg" alt="Person 2 — view 3 (frontal)"
+                 onerror="this.parentElement.style.display='none'">
+            <div class="cb-ref-label">Person 2</div>
+          </div>
+        </div>
+        <div class="ablation-row">
+          <div class="ablation-cell variant">
+            <div class="ac-media">
+              <video preload="metadata" src="static/videos/ablations/jump_rope/case2_variant.mp4" muted loop playsinline data-autoplay="true"
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>w/o Jump-RoPE &mdash; Case 2<br><small>Place case2_variant.mp4 in static/videos/ablations/jump_rope/</small></span>';"></video>
+            </div>
+            <div class="ac-label">w/o Jump-RoPE (Sequential RoPE)</div>
+          </div>
+          <div class="ablation-cell full">
+            <div class="ac-media">
+              <video preload="metadata" src="static/videos/ablations/jump_rope/case2_full.mp4" muted loop playsinline data-autoplay="true"
+                     onerror="this.style.display='none'; this.parentElement.innerHTML='<span>Full HarmoView &mdash; Case 2<br><small>Place case2_full.mp4 in static/videos/ablations/jump_rope/</small></span>';"></video>
+            </div>
+            <div class="ac-label">Full HarmoView (w/ Jump-RoPE)</div>
+          </div>
+        </div>
+        <div class="ablation-case-comment"><span class="ac-issue">Issue</span>Without the logical gaps introduced by Jump-RoPE, the right person in the generated video blends the jawline of Identity 1 and the upper-face of Identity 2.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Dataset & Benchmark Showcase ===== -->
+<section id="datapipe">
+  <div class="container">
+    <div class="section-header">
+      <h2>Dataset &amp; Benchmark</h2>
+      <p>One training-corpus sample and one HarmoView-Bench case, each with multi-view references, prompt, and target video.</p>
+    </div>
+
+    <!-- ============ Training Dataset (1 case) ============ -->
+    <div class="dp-block">
+      <div class="dp-subhead">Training Dataset Sample <span class="dp-pill">Dataset</span></div>
+      <p class="dp-blurb">A representative entry from the HarmoView training corpus &mdash; two identities, each captured from seven reference views, paired with a structured prompt and the target video.</p>
+
+      <div class="dp-case" style="--strip-cols: 7;">
+        <div class="dp-case-head">
+          <h4 class="dp-case-title">Dataset Sample &mdash; Two-person Multi-View Tuple</h4>
+          <span class="dp-case-tag">Dataset</span>
+        </div>
+
+        <div class="dp-refs">
+          <!-- Person 1: 7-view reference strip -->
+          <div class="dp-refs-row">
+            <div class="dp-refs-label">Person 1</div>
+            <div class="dp-refs-strip">
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V1</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v1.jpg" alt="Person 1 — view 1"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v1.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V2</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v2.jpg" alt="Person 1 — view 2"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v2.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V3</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v3.jpg" alt="Person 1 — view 3"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v3.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V4</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v4.jpg" alt="Person 1 — view 4"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v4.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V5</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v5.jpg" alt="Person 1 — view 5"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v5.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V6</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v6.jpg" alt="Person 1 — view 6"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v6.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V7</span>
+                <img src="static/images/datapipe/dataset/sample_01_p1_v7.jpg" alt="Person 1 — view 7"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p1_v7.png</span>
+              </div>
+            </div>
+          </div>
+          <!-- Person 2: 7-view reference strip -->
+          <div class="dp-refs-row">
+            <div class="dp-refs-label">Person 2</div>
+            <div class="dp-refs-strip">
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V1</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v1.jpg" alt="Person 2 — view 1"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v1.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V2</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v2.jpg" alt="Person 2 — view 2"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v2.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V3</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v3.jpg" alt="Person 2 — view 3"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v3.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V4</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v4.jpg" alt="Person 2 — view 4"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v4.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V5</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v5.jpg" alt="Person 2 — view 5"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v5.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V6</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v6.jpg" alt="Person 2 — view 6"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v6.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V7</span>
+                <img src="static/images/datapipe/dataset/sample_01_p2_v7.jpg" alt="Person 2 — view 7"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">sample_01_p2_v7.png</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="dp-prompt">An East Asian man in his 20s or early 30s stands behind an East Asian woman who has fair skin and long brown hair tied back. He wears a black vest over a dark green tunic and has a topknot hairstyle. She is dressed in light-colored robes with a high collar. They both look towards something just outside the right side of the frame where part of their audience's head can be seen. The woman's expression shifts between shock and anxiety; she opens her mouth slightly before closing it again. Her hands grip the man's arm for support. The man maintains eye contact forward throughout the clip.</p>
+
+        <div class="dp-media">
+          <video preload="metadata" src="static/videos/datapipe/dataset/sample_01.mp4" muted loop playsinline data-autoplay="true"
+                 onerror="this.style.display='none'; this.parentElement.innerHTML='<span>sample_01.mp4<br><small>Place sample_01.mp4 in static/videos/datapipe/dataset/</small></span>';"></video>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ HarmoView-Bench (1 case, refs + prompt only, no video) ============ -->
+    <div class="dp-block">
+      <div class="dp-subhead">HarmoView-Bench Case <span class="dp-pill">Benchmark</span></div>
+      <p class="dp-blurb">A curated evaluation case from HarmoView-Bench &mdash; two identities with five reference views each, plus the evaluation prompt. The benchmark only ships the input tuple; no ground-truth video is included.</p>
+
+      <div class="dp-case">
+        <div class="dp-case-head">
+          <h4 class="dp-case-title">HarmoView-Bench &mdash; Large-Pose Evaluation</h4>
+          <span class="dp-case-tag">Benchmark</span>
+        </div>
+
+        <div class="dp-refs">
+          <!-- Person 1: 5-view reference strip -->
+          <div class="dp-refs-row">
+            <div class="dp-refs-label">Person 1</div>
+            <div class="dp-refs-strip">
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V1</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p1_v1.jpg" alt="Person 1 — view 1"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p1_v1.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V2</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p1_v2.jpg" alt="Person 1 — view 2"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p1_v2.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V3</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p1_v3.jpg" alt="Person 1 — view 3"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p1_v3.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V4</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p1_v4.jpg" alt="Person 1 — view 4"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p1_v4.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V5</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p1_v5.jpg" alt="Person 1 — view 5"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p1_v5.png</span>
+              </div>
+            </div>
+          </div>
+          <!-- Person 2: 5-view reference strip -->
+          <div class="dp-refs-row">
+            <div class="dp-refs-label">Person 2</div>
+            <div class="dp-refs-strip">
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V1</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p2_v1.jpg" alt="Person 2 — view 1"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p2_v1.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V2</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p2_v2.jpg" alt="Person 2 — view 2"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p2_v2.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V3</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p2_v3.jpg" alt="Person 2 — view 3"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p2_v3.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V4</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p2_v4.jpg" alt="Person 2 — view 4"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p2_v4.png</span>
+              </div>
+              <div class="dp-thumb"><span class="dp-thumb-view-num">V5</span>
+                <img src="static/images/datapipe/benchmark/bench_01_p2_v5.jpg" alt="Person 2 — view 5"
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <span class="dp-thumb-fallback" style="display:none;">bench_01_p2_v5.png</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="dp-prompt">A single-shot video begins with a medium close-up, slowly zooming in to a facial close-up, presenting a cinematic still quality. On the left is a young man with an average face shape, dark brown eyes, and short black hair combed back and tied with a ribbon, wearing a flowing, exquisite xianxia-style robe and matching trousers. On the right is a young man with an average face shape, dark brown eyes, and short black hair with bangs, combed back and secured with a hairpin, wearing a flowing, exquisite xianxia-style robe and matching trousers. The two stand back-to-back at the foot of a mountain in a magnificent fairyland. The man on the left turns his head slightly, gazing at the man on the right with a melancholic expression. The man on the right bows his head in thought, then slowly lifts his head and speaks first, his voice low and firm. The man on the left replies resolutely. Afterwards, the man on the right stands still, staring into the distance, while the man on the left turns and flies away on the wind, his robes billowing. The camera pans right, focusing on a close-up of the man on the right's face; he looks sorrowful, tears welling in his eyes, with the blurred figure of the man on the left flying away visible in the background. The background is a magnificent fairyland: a waterfall cascades from a cliff into a lake below, with rising mist and swirling clouds, bathed in soft sunlight creating a dreamy atmosphere. Realistic style, cinematic quality.</p>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ===== Limitations & Societal Impacts ===== -->
+<section id="limitations-impact">
+  <div class="container">
+    <div class="section-header">
+      <h2>Limitations &amp; Societal Impacts</h2>
+      <p>Scope boundaries and responsible-use considerations for HarmoView.</p>
+    </div>
+
+    <div class="dp-block">
+      <div class="dp-subhead">Limitations</div>
+      <p class="dp-blurb">
+        HarmoView is currently designed for portrait-identity consistency only. The method is optimized for human facial identity preservation and has not been validated for broader object categories or full-scene identity correspondence. In addition, the current formulation supports up to two identities per generation. This constraint may limit applicability in scenarios requiring long-cast interactions, dense crowds, or more compositional role assignments. Future work should investigate scalable identity slots, improved multi-person disentanglement, and broader-domain consistency modeling.
+      </p>
+    </div>
+
+    <div class="dp-block">
+      <div class="dp-subhead">Societal Impacts</div>
+      <p class="dp-blurb">
+        As a portrait-consistent video generation method, HarmoView may be misused to create deceptive or non-consensual synthetic media (e.g., identity impersonation and deepfake-style content). Such misuse can amplify reputational harm, harassment, and misinformation. We therefore recommend responsible deployment practices, including explicit policy constraints, access control, provenance signaling (e.g., watermarking or content credentials when feasible), and human-in-the-loop review for high-risk use cases. We also encourage downstream users to comply with local legal and ethical requirements regarding consent, privacy, and biometric identity usage.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== BibTeX ===== -->
+<section id="bibtex">
+  <div class="container">
+    <div class="section-header">
+      <h2>BibTeX</h2>
+      <p>If you find HarmoView useful for your research, please consider citing our work.</p>
+    </div>
+    <div class="bibtex-box">
+<pre>@article{wang2026harmoview,
+  title   = {HarmoView: Harmonizing Multi-View Constraints for Identity-Consistent Video Generation},
+  author  = {Wang, Cong and Yu, Zhentao and Wang, Hongmei and Liang, Weicong and
+             Zhou, Zixiang and Yang, Zilin and Ou, Jiarong and Chen, Rui and
+             Zhou, Yuan and Lu, Qinglin},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Footer ===== -->
+<footer>
+  <p>HarmoView &mdash; Harmonizing Multi-View Constraints for Identity-Consistent Video Generation</p>
+  <p style="margin-top:6px;">Tencent Hunyuan</p>
+</footer>
+
+<!-- ===== JavaScript ===== -->
+<script>
+(function() {
+  'use strict';
+
+  // === Tab switching ===
+  document.querySelectorAll('.tab-bar').forEach(function(bar) {
+    var group = bar.dataset.group;
+    bar.querySelectorAll('.tab-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        bar.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+
+        var target = btn.dataset.tab;
+
+        if (group === 'results') {
+          handleResultsFilter(target);
+        } else {
+          document.querySelectorAll('.tab-panel[data-group="' + group + '"]').forEach(function(p) {
+            p.classList.remove('active');
+          });
+          var panel = document.querySelector('.tab-panel[data-panel="' + target + '"]');
+          if (panel) panel.classList.add('active');
+        }
+      });
+    });
+  });
+
+  // === Smooth anchor scroll offset for sticky nav (nav-links + toc-tags) ===
+  document.querySelectorAll('a[href^="#"]').forEach(function(a) {
+    a.addEventListener('click', function(e) {
+      var target = document.querySelector(this.getAttribute('href'));
+      if (target) {
+        e.preventDefault();
+        var top = target.getBoundingClientRect().top + window.pageYOffset - 62;
+        window.scrollTo({ top: top, behavior: 'smooth' });
+      }
+    });
+  });
+
+  // === Scroll-spy: highlight active nav link ===
+  var navLinks = document.querySelectorAll('nav a.nav-link');
+  var sections = [];
+  navLinks.forEach(function(link) {
+    var id = link.getAttribute('href').replace('#', '');
+    var sec = document.getElementById(id);
+    if (sec) sections.push({ id: id, el: sec, link: link });
+  });
+
+  function updateActiveNav() {
+    var scrollY = window.pageYOffset + 80;
+    var current = '';
+    sections.forEach(function(s) {
+      if (s.el.offsetTop <= scrollY) current = s.id;
+    });
+    navLinks.forEach(function(link) { link.classList.remove('active'); });
+    sections.forEach(function(s) {
+      if (s.id === current) s.link.classList.add('active');
+    });
+  }
+  window.addEventListener('scroll', updateActiveNav, { passive: true });
+  updateActiveNav();
+
+  // === Collapsible prompt: only show toggle when text is truncated ===
+  function syncPromptToggle(prompt) {
+    var text = prompt.querySelector('.cb-prompt-text');
+    var toggle = prompt.querySelector('.cb-prompt-toggle');
+    if (!text || !toggle) return;
+    var wasCollapsed = prompt.dataset.collapsed === 'true';
+    prompt.dataset.collapsed = 'true';
+    var truncated = text.scrollHeight - text.clientHeight > 1;
+    if (truncated) {
+      toggle.hidden = false;
+      prompt.dataset.collapsed = wasCollapsed ? 'true' : 'false';
+    } else {
+      toggle.hidden = true;
+      prompt.dataset.collapsed = 'false';
+    }
+  }
+  document.querySelectorAll('.cb-prompt').forEach(function(prompt) {
+    syncPromptToggle(prompt);
+    var toggle = prompt.querySelector('.cb-prompt-toggle');
+    if (!toggle) return;
+    toggle.addEventListener('click', function() {
+      var collapsed = prompt.dataset.collapsed === 'true';
+      prompt.dataset.collapsed = collapsed ? 'false' : 'true';
+      toggle.textContent = collapsed ? 'Show less' : 'Show more';
+    });
+  });
+  window.addEventListener('resize', function() {
+    document.querySelectorAll('.cb-prompt').forEach(syncPromptToggle);
+  });
+  window.addEventListener('load', function() {
+    document.querySelectorAll('.cb-prompt').forEach(syncPromptToggle);
+  });
+
+  // === Comparison: Play all / Pause all (synced across all 8 methods in a case) ===
+  document.querySelectorAll('.comparison-block').forEach(function(block) {
+    var row = block.querySelector('.comparison-row--allmethods');
+    var btn = block.querySelector('.cb-play-toggle');
+    if (!row || !btn) return;
+    var videos = Array.prototype.slice.call(row.querySelectorAll('video'));
+    btn.addEventListener('click', function() {
+      var playing = btn.classList.contains('is-playing');
+      if (playing) {
+        videos.forEach(function(v) { v.pause(); });
+        btn.classList.remove('is-playing');
+        btn.setAttribute('aria-label', 'Play all');
+        btn.title = 'Play all clips in this case';
+      } else {
+        videos.forEach(function(v) {
+          v.muted = true;
+          // Manual click overrides the lazy preload="metadata" — fetch full data.
+          if (v.preload !== 'auto') v.preload = 'auto';
+          v.play().catch(function() {});
+        });
+        btn.classList.add('is-playing');
+        btn.setAttribute('aria-label', 'Pause all');
+        btn.title = 'Pause all clips in this case';
+      }
+    });
+  });
+
+  // === Lazy video loading & playback ===
+  // All <video> tags ship with preload="metadata" (a few KB read up-front)
+  // so the page itself stays light. Two IntersectionObservers then drive the
+  // actual heavy lifting:
+  //   1. The carousel wrapper is observed as a single unit — when it is on
+  //      screen we start every clip inside it together (so the auto-scroll
+  //      always shows playing video), and pause them all when it leaves.
+  //   2. Every other <video> is observed individually — clips with
+  //      data-autoplay="true" begin playback near the viewport, while the
+  //      comparison clips (no autoplay flag) only get their preload upgraded
+  //      so the user's "Play all" press feels instant. All videos pause as
+  //      soon as they scroll out of view.
+  (function() {
+    if (!('IntersectionObserver' in window)) return;
+
+    // 1) Carousel: treat the wrapper as one play/pause unit so transform-driven
+    //    horizontal motion doesn't toggle individual clips.
+    var carousel = document.querySelector('.carousel-wrapper');
+    if (carousel) {
+      var carouselIO = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          var clips = carousel.querySelectorAll('video');
+          if (entry.isIntersecting) {
+            clips.forEach(function(v) {
+              if (v.preload !== 'auto') v.preload = 'auto';
+              v.muted = true;
+              var p = v.play();
+              if (p && typeof p.catch === 'function') p.catch(function() {});
+            });
+          } else {
+            clips.forEach(function(v) { if (!v.paused) v.pause(); });
+          }
+        });
+      }, { rootMargin: '200px 0px', threshold: 0.01 });
+      carouselIO.observe(carousel);
+    }
+
+    // 2) All other videos: per-element lazy play / pause.
+    var others = Array.prototype.filter.call(
+      document.querySelectorAll('video'),
+      function(v) { return !carousel || !carousel.contains(v); }
+    );
+    if (others.length) {
+      var io = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          var v = entry.target;
+          if (entry.isIntersecting) {
+            if (v.preload !== 'auto') v.preload = 'auto';
+            if (v.dataset.autoplay === 'true') {
+              v.muted = true;
+              var p = v.play();
+              if (p && typeof p.catch === 'function') p.catch(function() {});
+            }
+          } else if (!v.paused) {
+            v.pause();
+          }
+        });
+      }, { rootMargin: '200px 0px', threshold: 0.01 });
+      others.forEach(function(v) { io.observe(v); });
+    }
+  })();
+
+  // === Carousel: auto-scroll, hover pause, drag, dots ===
+  (function() {
+    var wrapper = document.querySelector('.carousel-wrapper');
+    var track = document.getElementById('carouselTrack');
+    var dotsContainer = document.getElementById('carouselDots');
+    if (!wrapper || !track) return;
+
+    var originalCards = track.querySelectorAll('.carousel-card');
+    var cardCount = originalCards.length;
+
+    // Build dots
+    var dots = [];
+    for (var i = 0; i < cardCount; i++) {
+      var dot = document.createElement('button');
+      dot.className = 'carousel-dot';
+      dot.dataset.index = i;
+      if (i === 0) dot.classList.add('active');
+      dotsContainer.appendChild(dot);
+      dots.push(dot);
+    }
+
+    // Duplicate cards for seamless infinite loop. Note that resetting innerHTML
+    // discards any IntersectionObserver registrations on the original videos,
+    // so once the new clones are in place we kick them off ourselves (the
+    // wrapper-level observer handles pausing them when off-screen).
+    var cardsHTML = track.innerHTML;
+    track.innerHTML = cardsHTML + cardsHTML;
+    var allCards = track.querySelectorAll('.carousel-card');
+    track.querySelectorAll('video').forEach(function(v) {
+      if (v.preload !== 'auto') v.preload = 'auto';
+      v.muted = true;
+      var p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(function() {});
+    });
+
+    var speed = 0.6;
+    var offset = 0;
+    var paused = false;
+    var halfWidth = track.scrollWidth / 2;
+    var cardWidth = allCards[0].offsetWidth + 20; // card width + gap
+
+    // Update active dot based on current offset
+    function updateDots() {
+      var idx = Math.round(offset / cardWidth) % cardCount;
+      if (idx < 0) idx += cardCount;
+      dots.forEach(function(d, j) {
+        d.classList.toggle('active', j === idx);
+      });
+    }
+
+    function tick() {
+      if (!paused) {
+        offset += speed;
+        if (offset >= halfWidth) offset -= halfWidth;
+        track.style.transform = 'translateX(' + (-offset) + 'px)';
+        updateDots();
+      }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    // Dot click: jump to card & stop auto-scroll
+    dotsContainer.addEventListener('click', function(e) {
+      var dot = e.target.closest('.carousel-dot');
+      if (!dot) return;
+      var idx = parseInt(dot.dataset.index, 10);
+      // Place the target card at the center of the viewport
+      var targetCard = allCards[idx];
+      var cardLeft = targetCard.offsetLeft;
+      var wrapperCenter = wrapper.offsetWidth / 2;
+      offset = cardLeft - wrapperCenter + targetCard.offsetWidth / 2;
+      if (offset < 0) offset += halfWidth;
+      if (offset >= halfWidth) offset -= halfWidth;
+      track.style.transform = 'translateX(' + (-offset) + 'px)';
+      paused = true;
+      // Directly highlight the clicked dot
+      dots.forEach(function(d) { d.classList.remove('active'); });
+      dot.classList.add('active');
+      resumeAfterDelay(3000);
+    });
+
+    // Pause on hover
+    wrapper.addEventListener('mouseenter', function() { paused = true; });
+    wrapper.addEventListener('mouseleave', function() { resumeAfterDelay(1500); });
+
+    // Drag to scroll
+    var dragging = false, startX = 0, dragOffset = 0;
+
+    wrapper.addEventListener('mousedown', function(e) {
+      dragging = true; paused = true;
+      startX = e.clientX; dragOffset = offset;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', function(e) {
+      if (!dragging) return;
+      var dx = startX - e.clientX;
+      offset = dragOffset + dx;
+      if (offset < 0) offset += halfWidth;
+      if (offset >= halfWidth) offset -= halfWidth;
+      track.style.transform = 'translateX(' + (-offset) + 'px)';
+      updateDots();
+    });
+    window.addEventListener('mouseup', function() {
+      if (dragging) { dragging = false; resumeAfterDelay(1500); }
+    });
+
+    // Touch support
+    wrapper.addEventListener('touchstart', function(e) {
+      dragging = true; paused = true;
+      startX = e.touches[0].clientX; dragOffset = offset;
+    }, { passive: true });
+    wrapper.addEventListener('touchmove', function(e) {
+      if (!dragging) return;
+      var dx = startX - e.touches[0].clientX;
+      offset = dragOffset + dx;
+      if (offset < 0) offset += halfWidth;
+      if (offset >= halfWidth) offset -= halfWidth;
+      track.style.transform = 'translateX(' + (-offset) + 'px)';
+      updateDots();
+    }, { passive: true });
+    wrapper.addEventListener('touchend', function() {
+      dragging = false; resumeAfterDelay(1500);
+    });
+
+    var resumeTimer = null;
+    function resumeAfterDelay(ms) {
+      clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(function() { paused = false; }, ms || 1500);
+    }
+
+    // Prompt tooltip: fixed overlay, stays visible when mouse moves onto it
+    var tip = document.createElement('div');
+    tip.className = 'cc-prompt-tip';
+    document.body.appendChild(tip);
+
+    var hideTimer = null;
+    var activeCard = null;
+
+    function showTip(card) {
+      clearTimeout(hideTimer);
+      var prompt = card.querySelector('.cc-prompt');
+      if (!prompt) return;
+      var text = prompt.textContent.trim();
+      if (!text) return;
+      activeCard = card;
+      tip.textContent = text;
+      tip.style.display = 'block';
+      tip.style.opacity = '1';
+      var rect = card.getBoundingClientRect();
+      var tipW = tip.offsetWidth;
+      var tipH = tip.offsetHeight;
+      var left = rect.left + (rect.width - tipW) / 2;
+      left = Math.max(8, Math.min(left, window.innerWidth - tipW - 8));
+      var top = rect.top - tipH - 10;
+      if (top < 8) top = rect.bottom + 10;
+      tip.style.left = left + 'px';
+      tip.style.top = top + 'px';
+    }
+
+    function schedulehide() {
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(function() {
+        tip.style.opacity = '0';
+        setTimeout(function() { tip.style.display = 'none'; activeCard = null; }, 180);
+      }, 120);
+    }
+
+    track.querySelectorAll('.carousel-card').forEach(function(card) {
+      card.addEventListener('mouseenter', function() { showTip(card); });
+      card.addEventListener('mouseleave', schedulehide);
+    });
+
+    tip.addEventListener('mouseenter', function() { clearTimeout(hideTimer); });
+    tip.addEventListener('mouseleave', schedulehide);
+
+    // Video placeholder fallback
+    track.querySelectorAll('.cc-video video').forEach(function(video) {
+      video.addEventListener('error', function() {
+        this.style.display = 'none';
+        var ph = this.nextElementSibling;
+        if (ph && ph.classList.contains('cc-ph')) ph.style.display = 'flex';
+      });
+    });
+  })();
+})();
+</script>
+
+</body>
+</html>
